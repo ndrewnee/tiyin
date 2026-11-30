@@ -167,19 +167,21 @@ private fun LazyListScope.categoryRows(
     items(rows, key = { "cat-${it.category}-${it.total.currency}" }) { c ->
         val p = LocalPalette.current
         val on = c.category == selected
-        val tap = if (onTap == null || !canTap(c.category)) Modifier else Modifier.clip(RoundedCornerShape(4.dp)).background(if (on) p.track else Color.Transparent)
-            .clickable(onClickLabel = stringResource(if (on) R.string.filter_clear else R.string.filter_category), role = Role.Button) { onTap(c.category) }
+        // Own transfers are not spending, so they stay grey like their rows in the day list.
+        val own = c.category == Categories.OWN
+        val ink = if (own) p.muted else p.ink
+        val tap = if (onTap == null || !canTap(c.category)) Modifier else Modifier.filterTap(on) { onTap(c.category) }
         Row(Modifier.fillMaxWidth().heightIn(min = 42.dp).then(tap), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(14.dp, 22.dp).background(p.dye(c.category)))
+            Box(Modifier.size(14.dp, 22.dp).background(if (own) p.faint else p.dye(c.category)))
             Text(
                 resources().categoryLabel(c.category), Modifier.weight(1f).padding(start = 12.dp, end = 6.dp),
-                fontFamily = Golos, fontSize = 16.sp, color = p.ink, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                fontFamily = Golos, fontSize = 16.sp, color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 fontWeight = if (on) FontWeight.SemiBold else null,
             )
             Text("${c.count}", Modifier.padding(end = 12.dp), fontFamily = Golos, fontSize = 14.sp, color = p.muted)
             Text(
                 amount(c.total), Modifier.padding(end = if (onTap != null) 6.dp else 0.dp),
-                style = numeric, fontSize = 18.sp, fontWeight = FontWeight.Medium, color = p.ink,
+                style = numeric, fontSize = 18.sp, fontWeight = FontWeight.Medium, color = ink,
             )
         }
     }
@@ -253,11 +255,14 @@ fun MonthScreen(
                     selected = only == Categories.INCOME, onClick = { toggle(Categories.INCOME) }.takeIf { came.isNotEmpty() },
                 )
             }
-            if (d.own.isNotEmpty()) OwnRow(d.own, only == Categories.OWN) { toggle(Categories.OWN) }
             if (d.days.isEmpty()) PaymePrompt(res.getString(R.string.no_sms_month), onImport)
             Spacer(Modifier.height(24.dp))
         }
         categoryRows(spend.values.flatten(), only) { toggle(it) }
+        if (d.own.isNotEmpty()) {
+            item(key = "own-gap") { Spacer(Modifier.height(12.dp)) }
+            categoryRows(d.own.values.flatten().sortedBy { it.total.currency != "UZS" }, only) { toggle(it) }
+        }
         if (category != null && only == null) item(key = "filter-absent") {
             Column(Modifier.padding(top = 20.dp)) {
                 Text(stringResource(R.string.filter_absent, res.categoryLabel(category)), fontFamily = Golos, fontSize = 14.sp, color = p.muted)
@@ -321,28 +326,6 @@ private fun Figure(label: String, value: String, color: Color, modifier: Modifie
 }
 
 @Composable
-private fun OwnRow(own: Map<String, List<Ledger.CategoryTotal>>, selected: Boolean, onClick: () -> Unit) {
-    val p = LocalPalette.current
-    val rows = own.values.flatten()
-    Row(
-        Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 42.dp).filterTap(selected, onClick),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(14.dp, 22.dp).background(p.faint))
-        Text(
-            stringResource(R.string.cat_own), Modifier.weight(1f).padding(start = 12.dp, end = 6.dp),
-            fontFamily = Golos, fontSize = 15.sp, color = p.muted, maxLines = 2, overflow = TextOverflow.Ellipsis,
-            fontWeight = if (selected) FontWeight.SemiBold else null,
-        )
-        Text("${rows.sumOf { it.count }}", Modifier.padding(end = 12.dp), fontFamily = Golos, fontSize = 14.sp, color = p.muted)
-        Text(
-            rows.joinToString(", ") { amount(it.total) }, Modifier.padding(end = 6.dp),
-            style = numeric, fontSize = 16.sp, color = p.muted,
-        )
-    }
-}
-
-@Composable
 private fun TxnRow(t: Txn, onClick: () -> Unit) {
     val p = LocalPalette.current
     val thread = when (t.kind) {
@@ -386,7 +369,7 @@ private class MonthData(ledger: Ledger, ym: YearMonth) {
     val spend = Ledger.totals(txns, setOf(Kind.PURCHASE))
     val sent = Ledger.totals(txns, setOf(Kind.TRANSFER_OUT))
     val came = Ledger.totals(txns, setOf(Kind.INCOME))
-    val own = Ledger.totals(txns, setOf(Kind.OWN_TRANSFER)).mapValues { (cur, rows) -> listOf(Ledger.CategoryTotal(Categories.OWN, Money(rows.sumOf { it.total.minor }, cur), rows.sumOf { it.count })) }
+    val own = Ledger.totals(txns, setOf(Kind.OWN_TRANSFER))
     val days = txns.groupBy { it.at.toLocalDate() }
 }
 
