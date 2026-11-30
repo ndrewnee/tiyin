@@ -210,10 +210,15 @@ fun MonthScreen(
     val isCurrent = ym == YearMonth.from(today)
     var showUnparsed by remember { mutableStateOf(false) }
     // The chosen category follows the user across months and years; a month without it shows everything.
-    val only = category?.takeIf { c -> spend.values.flatten().any { it.category == c } }
-    val days = if (only == null) d.days else {
-        d.days.mapValues { (_, list) -> list.filter { it.kind == Kind.PURCHASE && it.category == only } }.filterValues { it.isNotEmpty() }
+    val only = category?.takeIf { c ->
+        kindFilters[c]?.let { k -> d.days.values.any { list -> list.any { it.kind == k } } } ?: spend.values.flatten().any { it.category == c }
     }
+    val onlyKind = kindFilters[only]
+    val days = if (only == null) d.days else {
+        d.days.mapValues { (_, list) -> list.filter { if (onlyKind != null) it.kind == onlyKind else it.kind == Kind.PURCHASE && it.category == only } }
+            .filterValues { it.isNotEmpty() }
+    }
+    fun toggle(c: String) = onCategory(if (c == only) null else c)
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         item {
@@ -238,14 +243,21 @@ fun MonthScreen(
             val caption = res.getString(if (empty) R.string.nothing_spent_in else R.string.spent_in, res.inMonth(ym))
             BigTotal(sumOf(spend, "UZS"), caption, others)
             Row(Modifier.fillMaxWidth().padding(top = 20.dp)) {
-                Figure(stringResource(R.string.sent_to_people), groupDigits(sumOf(sent, "UZS") / 100), p.ink, Modifier.weight(1f))
+                Figure(
+                    stringResource(R.string.sent_to_people), groupDigits(sumOf(sent, "UZS") / 100), p.ink, Modifier.weight(1f).padding(end = 8.dp),
+                    selected = only == Categories.TRANSFERS, onClick = { toggle(Categories.TRANSFERS) }.takeIf { sent.isNotEmpty() },
+                )
                 val inc = sumOf(came, "UZS")
-                Figure(stringResource(R.string.came_in), if (inc > 0) "+" + groupDigits(inc / 100) else "0", if (inc > 0) p.income else p.ink, Modifier.weight(1f))
+                Figure(
+                    stringResource(R.string.came_in), if (inc > 0) "+" + groupDigits(inc / 100) else "0", if (inc > 0) p.income else p.ink, Modifier.weight(1f),
+                    selected = only == Categories.INCOME, onClick = { toggle(Categories.INCOME) }.takeIf { came.isNotEmpty() },
+                )
             }
+            if (d.own.isNotEmpty()) OwnRow(d.own, only == Categories.OWN) { toggle(Categories.OWN) }
             if (d.days.isEmpty()) PaymePrompt(res.getString(R.string.no_sms_month), onImport)
             Spacer(Modifier.height(24.dp))
         }
-        categoryRows(spend.values.flatten(), only) { onCategory(if (it == only) null else it) }
+        categoryRows(spend.values.flatten(), only) { toggle(it) }
         if (category != null && only == null) item(key = "filter-absent") {
             Column(Modifier.padding(top = 20.dp)) {
                 Text(stringResource(R.string.filter_absent, res.categoryLabel(category)), fontFamily = Golos, fontSize = 14.sp, color = p.muted)
@@ -288,12 +300,45 @@ fun MonthScreen(
     }
 }
 
+/** Month filters that pick operations by kind rather than by spending category, keyed like categories. */
+private val kindFilters = mapOf(Categories.TRANSFERS to Kind.TRANSFER_OUT, Categories.INCOME to Kind.INCOME, Categories.OWN to Kind.OWN_TRANSFER)
+
 @Composable
-private fun Figure(label: String, value: String, color: Color, modifier: Modifier) {
+private fun Modifier.filterTap(selected: Boolean, onClick: (() -> Unit)?): Modifier {
+    if (onClick == null) return this
     val p = LocalPalette.current
-    Column(modifier) {
-        Text(label, fontFamily = Golos, fontSize = 13.sp, color = p.muted)
+    return clip(RoundedCornerShape(4.dp)).background(if (selected) p.track else Color.Transparent)
+        .clickable(onClickLabel = stringResource(if (selected) R.string.filter_clear else R.string.filter_category), role = Role.Button, onClick = onClick)
+}
+
+@Composable
+private fun Figure(label: String, value: String, color: Color, modifier: Modifier, selected: Boolean = false, onClick: (() -> Unit)? = null) {
+    val p = LocalPalette.current
+    Column(modifier.filterTap(selected, onClick).padding(vertical = 4.dp)) {
+        Text(label, fontFamily = Golos, fontSize = 13.sp, color = p.muted, fontWeight = if (selected) FontWeight.SemiBold else null)
         Text(value, style = numeric, fontSize = 20.sp, fontWeight = FontWeight.Medium, color = color)
+    }
+}
+
+@Composable
+private fun OwnRow(own: Map<String, List<Ledger.CategoryTotal>>, selected: Boolean, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    val rows = own.values.flatten()
+    Row(
+        Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 42.dp).filterTap(selected, onClick),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(14.dp, 22.dp).background(p.faint))
+        Text(
+            stringResource(R.string.cat_own), Modifier.weight(1f).padding(start = 12.dp, end = 6.dp),
+            fontFamily = Golos, fontSize = 15.sp, color = p.muted, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            fontWeight = if (selected) FontWeight.SemiBold else null,
+        )
+        Text("${rows.sumOf { it.count }}", Modifier.padding(end = 12.dp), fontFamily = Golos, fontSize = 14.sp, color = p.muted)
+        Text(
+            rows.joinToString(", ") { amount(it.total) }, Modifier.padding(end = 6.dp),
+            style = numeric, fontSize = 16.sp, color = p.muted,
+        )
     }
 }
 
@@ -341,6 +386,7 @@ private class MonthData(ledger: Ledger, ym: YearMonth) {
     val spend = Ledger.totals(txns, setOf(Kind.PURCHASE))
     val sent = Ledger.totals(txns, setOf(Kind.TRANSFER_OUT))
     val came = Ledger.totals(txns, setOf(Kind.INCOME))
+    val own = Ledger.totals(txns, setOf(Kind.OWN_TRANSFER)).mapValues { (cur, rows) -> listOf(Ledger.CategoryTotal(Categories.OWN, Money(rows.sumOf { it.total.minor }, cur), rows.sumOf { it.count })) }
     val days = txns.groupBy { it.at.toLocalDate() }
 }
 
