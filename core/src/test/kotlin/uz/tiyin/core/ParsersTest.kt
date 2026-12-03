@@ -218,6 +218,29 @@ class ParsersTest {
         assertEquals(1, ledger.transactions.size)
     }
 
+    @Test
+    fun dollarsWeighAsMuchAsTheUsersOwnExchanges() {
+        fun out(time: String) = Sms("kapitalbank", "Snyatiye, 15.11.26 v $time. Karta (*3333). Summa: 100.00 USD. VISA MC USD 2 HUMO KB>Tashkent UZ. Dostupno: 500.00 USD", now)
+        fun into(time: String, som: String) = Sms("HUMO", "HUMOCARD *1111: popolnenie $som UZS; VISA USD KB to HUMO; 26-11-15 $time; Dostupno: 100000.00 UZS", now)
+        val spending = listOf(
+            Sms("kapitalbank", "Karta *3333. Xarid/Pokupka \"GOOGLE*PLAY>MOUNTAIN\", -20.00, USD, \"20-11-2026 10:00\". Dostupno: 480.00, USD.", now),
+            Sms("HUMO", "HUMOCARD *1111: oplata 200000.00 UZS; KORZINKA; 26-11-20 10:00; Dostupno: 100000.00 UZS", now),
+            Sms("HUMO", "HUMOCARD *1111: oplata 10000.00 UZS; YANDEX PLUS; 26-11-20 11:00; Dostupno: 100000.00 UZS", now),
+        )
+        val at = LocalDateTime.of(2026, 11, 15, 0, 0)
+        fun rows(l: Ledger) = Ledger.totals(l.transactions, setOf(Kind.PURCHASE)).values.flatten()
+
+        val ledger = Ledger(spending + out("10:00") + into("10:00", "1198000.00") + out("11:00") + into("11:01", "1200000.00") + out("12:00") + into("12:00", "5000.00"))
+        assertEquals(1_198_000_00, ledger.inSom(Money(100_00, "USD"), at))
+        assertEquals(listOf("Подписки и сервисы" to 249_600_00L, "Продукты и доставка" to 200_000_00L), ledger.weights(rows(ledger), at))
+        assertEquals(listOf("USD", "UZS", "UZS"), ledger.byWorth(rows(ledger), at).map { it.total.currency })
+
+        val noExchange = Ledger(spending)
+        assertEquals(null, noExchange.inSom(Money(100_00, "USD"), at))
+        assertEquals(listOf("Продукты и доставка" to 200_000_00L, "Подписки и сервисы" to 10_000_00L), noExchange.weights(rows(noExchange), at))
+        assertEquals("USD", noExchange.byWorth(rows(noExchange), at).last().total.currency)
+    }
+
     /** Runs over a local export of real SMS (sender<TAB>body per line) when TIYIN_SAMPLES points to one. */
     @Test
     fun realSamplesAllParse() {
