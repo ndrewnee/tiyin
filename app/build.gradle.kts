@@ -58,6 +58,33 @@ kotlin {
     jvmToolchain(17)
 }
 
+/**
+ * Russian strings are the default ones, which carry no language. On a phone whose next language is English,
+ * Android 15 swaps them for the English ones after a theme change or a rotation, unless they exist as "ru" too.
+ */
+abstract class RussianStrings : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val source: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val res: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        source.get().asFile.copyTo(res.file("values-ru/strings.xml").get().asFile, overwrite = true)
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val task = tasks.register<RussianStrings>("${variant.name}RussianStrings") {
+            source = layout.projectDirectory.file("src/main/res/values/strings.xml")
+        }
+        variant.sources.res?.addGeneratedSourceDirectory(task, RussianStrings::res)
+    }
+}
+
 dependencies {
     implementation(project(":core"))
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
