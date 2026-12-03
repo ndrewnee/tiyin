@@ -203,9 +203,11 @@ class PaymeTest {
                 op("UZCARD DRUGOGO BANKA TO VISA", 359100000, "конвертация", at.plusMinutes(5)),
                 op("CLICK MUNIS GOS PLATEJI", 55000000, "гос. пошлины", at.plusMinutes(6)),
                 op("TEST TV", 5000000, "телевидение", at.plusMinutes(7)),
+                op("BN 1 OPLATA", 1000000000, "прочее", at.plusMinutes(8)),
             ),
         )
         val kinds = ledger.transactions.associate { it.merchant to (it.kind to it.category) }
+        assertEquals(Kind.OWN_TRANSFER, kinds["BN 1 OPLATA"]!!.first)
         assertEquals(Kind.OWN_TRANSFER, kinds["ASAKABANK AJ BANKINING BOSH OFISI"]!!.first)
         assertEquals(Kind.TRANSFER_OUT, kinds["Перевод с карты"]!!.first)
         assertEquals(Kind.INCOME, kinds["TOSHKENT SH TEST BANK"]!!.first)

@@ -127,7 +127,7 @@ object PaymeExport {
      * export does not show the sender, so such rows are kept out of income.
      */
     fun kind(op: PaymeOp): Kind = when {
-        op.category == "вклады" || op.category in conversion || savings.containsMatchIn(op.supplier) -> Kind.OWN_TRANSFER
+        op.category == "вклады" || op.category in conversion || savings.containsMatchIn(op.supplier) || Binance.matches(op.supplier) -> Kind.OWN_TRANSFER
         !op.debit -> if (op.supplier == "Перевод на карту" || bankHeadOffice.containsMatchIn(op.supplier)) Kind.OWN_TRANSFER else Kind.INCOME
         op.category == "перевод" || cardToCard.containsMatchIn(op.supplier) -> Kind.TRANSFER_OUT
         else -> Kind.PURCHASE

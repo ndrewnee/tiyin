@@ -17,7 +17,7 @@ class MarksTest {
     private val ops = listOf(
         op("Перевод с карты", 219_000_000, "перевод", at),
         op("Перевод с карты", 3_000_000, "перевод", at.plusDays(1)),
-        op("BN 1 OPLATA", 10_000_000, "прочее", at.plusDays(2)),
+        op("TEST UNKNOWN OPLATA", 10_000_000, "прочее", at.plusDays(2)),
         op("TEST SHOP", 50_000, "магазин", at.plusDays(3)),
         op("TEST SHOP", 50_000, "магазин", at.plusDays(4), debit = false),
     )
@@ -44,11 +44,11 @@ class MarksTest {
 
     @Test
     fun aSpendingMarkSetsTheCategoryAndKeepsTheMerchantFromLookups() {
-        val bn = ledger().one("BN 1 OPLATA")
-        assertEquals(setOf("BN 1 OPLATA"), ledger().unknownMerchants.intersect(setOf("BN 1 OPLATA")))
-        val marked = ledger(mapOf(bn.key to Mark(Kind.PURCHASE, "Жильё")))
-        assertEquals(Kind.PURCHASE to "Жильё", marked.one("BN 1 OPLATA").let { it.kind to it.category })
-        assertEquals(emptySet(), marked.unknownMerchants.intersect(setOf("BN 1 OPLATA")))
+        val unknown = ledger().one("TEST UNKNOWN OPLATA")
+        assertEquals(setOf("TEST UNKNOWN OPLATA"), ledger().unknownMerchants.intersect(setOf("TEST UNKNOWN OPLATA")))
+        val marked = ledger(mapOf(unknown.key to Mark(Kind.PURCHASE, "Жильё")))
+        assertEquals(Kind.PURCHASE to "Жильё", marked.one("TEST UNKNOWN OPLATA").let { it.kind to it.category })
+        assertEquals(emptySet(), marked.unknownMerchants.intersect(setOf("TEST UNKNOWN OPLATA")))
     }
 
     @Test

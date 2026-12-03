@@ -1,6 +1,6 @@
 # Tiyin
 
-Tiyin is an Android app that shows where your money goes in Uzbekistan. It reads the payment SMS that HUMO, UZCARD, Kapitalbank, Asakabank and Payme send for every card operation, and builds your spending by month, year and category. You can also load a Payme export (.xlsx) instead of granting SMS access.
+Tiyin is an Android app that shows where your money goes in Uzbekistan. It reads the payment SMS that HUMO, UZCARD, Kapitalbank, Asakabank, Anorbank and Payme send for every card operation, and builds your spending by month, year and category. You can also load a Payme export (.xlsx) instead of granting SMS access.
 
 Everything stays on the phone. There is no account, server, ads or analytics. The only network request looks up the name of an unfamiliar shop on [orginfo.uz](https://orginfo.uz), a public registry of Uzbek organisations, to pick its category. The [privacy policy](https://ndrewnee.github.io/tiyin/privacy/) has the details in Russian, English and Uzbek.
 

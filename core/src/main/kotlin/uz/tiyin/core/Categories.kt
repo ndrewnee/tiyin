@@ -21,7 +21,7 @@ object Categories {
         "Животные" to "ZOO|VET",
         "Здоровье" to "FARM|PHARM|APTEKA|DORIXONA|MED CENTER|MEDICAL|CLINIC|KLINIKA|\\bMED\\b",
         "Путешествия" to "AIRWAYS|AIRLINES|AVIA|HOTEL|BOOKING",
-        "Маркетплейсы" to "OZON|WB INT|WILDBERRIES|UZUM MARKET|UZUM",
+        "Маркетплейсы" to "OZON|ALIEXPRESS|WB INT|WILDBERRIES|UZUM MARKET|UZUM",
         "Подписки и сервисы" to "ANTHROPIC|OPENAI|GOOGLE|APPLE\\.COM|NETFLIX|SPOTIFY|STEAM|YOUTUBE",
         "Одежда" to "FASHION|ZARA|LC WAIKIKI|DEFACTO|SPORTMASTER",
         "Дом" to "KITCHEN|HOME|MEBEL|TEXTILE",

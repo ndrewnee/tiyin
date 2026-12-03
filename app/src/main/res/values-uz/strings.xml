@@ -51,7 +51,7 @@
     <string name="short_thousands">%d ming</string>
     <string name="onboarding_title">Tiyin xarajatlaringizni bank SMSlaridan to\'qiydi</string>
     <string name="onboarding_body">Har bir xarid o\'z rangidagi ipga, oy esa matoga aylanadi. Hech narsa kiritish shart emas, toifalar o\'zi qo\'yiladi.</string>
-    <string name="onboarding_privacy">Faqat HUMO, UZCARD, Kapitalbank, Asakabank va Payme SMSlari o\'qiladi. Amallar faqat telefonda saqlanadi, tasdiqlash kodlari saqlanmaydi. Toifani aniqlash uchun ilova notanish do\'konlar nomini orginfo.uz saytidan qidiradi.</string>
+    <string name="onboarding_privacy">Faqat HUMO, UZCARD, Kapitalbank, Asakabank, Anorbank va Payme SMSlari o\'qiladi. Amallar faqat telefonda saqlanadi, tasdiqlash kodlari saqlanmaydi. Toifani aniqlash uchun ilova notanish do\'konlar nomini orginfo.uz saytidan qidiradi.</string>
     <string name="allow_sms">SMSlarni o\'qishga ruxsat berish</string>
     <string name="continue_without_sms">SMSsiz davom etish</string>
     <string name="sms_settings_hint">SMSga ruxsat o\'chirilgan. Uni telefon sozlamalarida Tiyin uchun yoqing.</string>
