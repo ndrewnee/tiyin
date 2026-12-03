@@ -91,22 +91,31 @@ object Parsers {
     }
 
     // Xarid: ZOO DOCTOR XK, TASHKENT, MIRABAD 33 22.11.26 14:21 karta ***2222. Miqdor:295000.00 UZS, Qoldiq:100000.00 UZS
+    // Kirim: TOSHKENT SH., ORIENT FINANS KHAT BANKI, UZ,02.12.26 16:21,karta ***2222. Miqdor:500000.00 UZS Qoldiq:600000.00 UZS
     private val uzcardRe = Regex(
-        "^(Xarid|Pokupka|Oplata|To'lov|Tolov|Popolnenie|Toldirish|To'ldirish|Perevod|O'tkazma|Otkazma|Snyatie|Yechish): (.*?) (\\d\\d\\.\\d\\d\\.\\d\\d \\d\\d:\\d\\d) karta \\*+(\\d+)\\. Miqdor: ?([\\d.]+) (\\w+), Qoldiq: ?([\\d.]+) (\\w+)",
+        "^(Xarid|Pokupka|Oplata|To'lov|Tolov|Popolnenie|Toldirish|To'ldirish|Kirim|Perevod|O'tkazma|Otkazma|Kartadan chiqim|Snyatie|Yechish): (.*?)[, ] ?(\\d\\d\\.\\d\\d\\.\\d\\d \\d\\d:\\d\\d)[, ] ?karta \\*+(\\d+)\\. Miqdor: ?([\\d.]+) (\\w+),? Qoldiq: ?([\\d.]+) (\\w+)",
         RegexOption.IGNORE_CASE,
     )
 
+    // Some texts put the city ("TOSHKENT SH.") before the name instead of after it.
+    private val uzcardCity = Regex(" SH\\.$", RegexOption.IGNORE_CASE)
+    private val uzcardDeposit = Regex("OMONAT|VKLAD|DEPOZIT", RegexOption.IGNORE_CASE)
+
     private fun uzcard(sms: Sms, body: String): ParseResult? {
         val m = uzcardRe.find(body) ?: return null
-        val (op, merchant, at, card, amt, cur, bal, balCur) = m.destructured
-        val kind = when (op.lowercase()) {
-            "xarid", "pokupka", "oplata", "to'lov", "tolov" -> Kind.PURCHASE
-            "popolnenie", "toldirish", "to'ldirish" -> Kind.INCOME
-            "perevod", "o'tkazma", "otkazma" -> Kind.TRANSFER_OUT
-            else -> Kind.PURCHASE
+        val (op, place, at, card, amt, cur, bal, balCur) = m.destructured
+        val parts = place.split(",").map { it.trim() }
+        val merchant = parts.firstOrNull { !uzcardCity.containsMatchIn(it) } ?: parts.first()
+        val kind = when {
+            uzcardDeposit.containsMatchIn(merchant) -> Kind.OWN_TRANSFER
+            else -> when (op.lowercase()) {
+                "popolnenie", "toldirish", "to'ldirish", "kirim" -> Kind.INCOME
+                "perevod", "o'tkazma", "otkazma", "kartadan chiqim" -> Kind.TRANSFER_OUT
+                else -> Kind.PURCHASE
+            }
         }
         return txn(
-            sms, "UZCARD", card, kind, amount(amt, cur), merchant.substringBefore(","),
+            sms, "UZCARD", card, kind, amount(amt, cur), merchant,
             LocalDateTime.parse(at, dmyShort), amount(bal, balCur),
         )
     }
