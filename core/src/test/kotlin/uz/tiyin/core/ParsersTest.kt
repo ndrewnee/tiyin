@@ -61,6 +61,29 @@ class ParsersTest {
     }
 
     @Test
+    fun uzcardCommaSeparated() {
+        val income = parsed("UZCARD", "Kirim: TOSHKENT SH., ORIENT FINANS KHAT BANKI, UZ,02.12.26 16:21,karta ***2222. Miqdor:500000.00 UZS Qoldiq:600000.00 UZS")
+        assertEquals(Kind.INCOME, income.kind)
+        assertEquals("ORIENT FINANS KHAT BANKI", income.merchant)
+        assertEquals("2222", income.account)
+        assertEquals(LocalDateTime.of(2026, 12, 2, 16, 21), income.at)
+        assertEquals(Money(50_000_000, "UZS"), income.amount)
+        assertEquals(Money(60_000_000, "UZS"), income.balance)
+
+        val out = parsed("UZCARD", "Kartadan chiqim: TOSHKENT SH., ASAKA AT BANKINING BOSH, UZ,02.12.26 16:30,karta ***2222. Miqdor:200000.00 UZS Qoldiq:400000.00 UZS")
+        assertEquals(Kind.TRANSFER_OUT, out.kind)
+        assertEquals("ASAKA AT BANKINING BOSH", out.merchant)
+
+        val deposit = parsed("UZCARD", "To'lov: ANB DEPOZIT ANORMOBILE, UZ,03.12.26 09:34,karta ***2222. Miqdor:300000.00 UZS Qoldiq:100000.00 UZS")
+        assertEquals(Kind.OWN_TRANSFER, deposit.kind)
+        assertEquals("ANB DEPOZIT ANORMOBILE", deposit.merchant)
+
+        val shop = parsed("UZCARD", "To'lov: ZOO DOCTOR XK, UZ,03.12.26 10:00,karta ***2222. Miqdor:50000.00 UZS Qoldiq:50000.00 UZS")
+        assertEquals(Kind.PURCHASE, shop.kind)
+        assertEquals("ZOO DOCTOR XK", shop.merchant)
+    }
+
+    @Test
     fun kapitalbankCard() {
         val out = parsed("kapitalbank", "Snyatiye, 15.11.26 v 17:10. Karta (*3333). Summa: 100.00 USD. VISA MC USD 2 HUMO KB>Tashkent UZ. Dostupno: 100000.00 USD")
         assertEquals(Kind.OWN_TRANSFER, out.kind)
