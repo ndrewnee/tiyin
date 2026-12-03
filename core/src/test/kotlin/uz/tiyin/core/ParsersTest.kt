@@ -130,10 +130,24 @@ class ParsersTest {
     }
 
     @Test
-    fun binanceIsTheUsersOwnAccount() {
-        assertEquals(Kind.OWN_TRANSFER, parsed("HUMO", "HUMOCARD *1111: oplata 500000.00 UZS; BN 1 OPLATA>TASHKENT; 26-11-24 10:00; Dostupno: 100000.00 UZS").kind)
-        assertEquals(Kind.OWN_TRANSFER, parsed("HUMO", "HUMOCARD *1111: oplata 500000.00 UZS; COINPAY BINANCE OPLA; 26-11-24 10:00; Dostupno: 100000.00 UZS").kind)
-        assertEquals(Kind.PURCHASE, parsed("HUMO", "HUMOCARD *1111: oplata 500000.00 UZS; BN CAFE OPLATA; 26-11-24 10:00; Dostupno: 100000.00 UZS").kind)
+    fun dictionaryCategories() {
+        fun category(merchant: String) =
+            Categories.categorize(parsed("HUMO", "HUMOCARD *1111: oplata 5000.00 UZS; $merchant; 26-11-24 10:00; Dostupno: 100000.00 UZS"))
+        assertEquals("Кафе и рестораны", category("OOO RASSVET KOFE"))
+        assertEquals("Животные", category("VETCLINIC 24"))
+        assertEquals("Животные", category("OOO PES I KOT"))
+        assertEquals("Путешествия", category("UZUMBANK OPLATA CENTRUMAIR"))
+        assertEquals("Маркетплейсы", category("OOO UZUM MARKET"))
+        assertEquals("Такси", category("OOO YGO UB"))
+        assertEquals("Подписки и сервисы", category("YANDEX PLUS"))
+        assertEquals("Подписки и сервисы", category("LINODE . AKAMAI>CAMB"))
+        assertEquals("Подписки и сервисы", category("RAILWAY"))
+        assertEquals(Categories.OTHER, category("UZ RAILWAY TICKETS"))
+        for (hidden in listOf("AO CLICK>Toshkent", "CLICK OPLATA", "AAB CLICK QR OPLATA", "Tez Qr", "Единый QR", "PAYME OPLATA")) {
+            assertEquals(Categories.VIA_PAYME, category(hidden), hidden)
+        }
+        assertEquals(Categories.OTHER, category("CLICK OPLATA BEELINE"))
+        assertEquals(Categories.TAXES, category("CLICK MUNIS GOS PLAT"))
     }
 
     @Test

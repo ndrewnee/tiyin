@@ -82,7 +82,7 @@ object Parsers {
     private fun humo(sms: Sms, body: String): ParseResult? {
         val m = humoRe.find(body) ?: return null
         val (card, op, amt, cur, merchant, at, bal, balCur) = m.destructured
-        val kind = if (Binance.matches(merchant)) Kind.OWN_TRANSFER else when (op.lowercase()) {
+        val kind = when (op.lowercase()) {
             "oplata", "operacija" -> if (humoTransferOut.containsMatchIn(merchant)) Kind.TRANSFER_OUT else Kind.PURCHASE
             "popolnenie" -> if (humoOwnIn.containsMatchIn(merchant)) Kind.OWN_TRANSFER else Kind.INCOME
             else -> return null
@@ -110,7 +110,7 @@ object Parsers {
         val parts = place.split(",").map { it.trim() }
         val merchant = parts.firstOrNull { !uzcardCity.containsMatchIn(it) } ?: parts.first()
         val kind = when {
-            uzcardDeposit.containsMatchIn(merchant) || Binance.matches(merchant) -> Kind.OWN_TRANSFER
+            uzcardDeposit.containsMatchIn(merchant) -> Kind.OWN_TRANSFER
             else -> when (op.lowercase()) {
                 "popolnenie", "toldirish", "to'ldirish", "kirim" -> Kind.INCOME
                 "perevod", "o'tkazma", "otkazma", "kartadan chiqim" -> Kind.TRANSFER_OUT
@@ -214,11 +214,4 @@ object Parsers {
             minOf(printed, sms.receivedAt), amount(bal, balCur),
         )
     }
-}
-
-/** Money on the user's own exchange account is still theirs, like a deposit. */
-internal object Binance {
-    private val names = Regex("^BN \\d+ OPLATA|BINANCE", RegexOption.IGNORE_CASE)
-
-    fun matches(merchant: String): Boolean = names.containsMatchIn(merchant)
 }

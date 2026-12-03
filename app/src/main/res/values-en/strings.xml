@@ -71,7 +71,7 @@
     <string name="cat_clothes">Clothes</string>
     <string name="cat_home">Home</string>
     <string name="cat_cash">Cash</string>
-    <string name="cat_via_payme">Paid via Payme</string>
+    <string name="cat_via_payme">Via Payme and Click</string>
     <string name="cat_other">Other</string>
     <string name="cat_transfers">Transfers</string>
     <string name="cat_income">Income</string>

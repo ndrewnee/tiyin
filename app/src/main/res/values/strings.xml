@@ -71,7 +71,7 @@
     <string name="cat_clothes">Одежда</string>
     <string name="cat_home">Дом</string>
     <string name="cat_cash">Наличные</string>
-    <string name="cat_via_payme">Оплата через Payme</string>
+    <string name="cat_via_payme">Через Payme и Click</string>
     <string name="cat_other">Прочее</string>
     <string name="cat_transfers">Переводы</string>
     <string name="cat_income">Поступления</string>

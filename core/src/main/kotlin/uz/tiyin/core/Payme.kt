@@ -119,7 +119,8 @@ object PaymeExport {
     private val bankHeadOffice = Regex("BANKINING BOSH OFISI", RegexOption.IGNORE_CASE)
 
     // Payme files card-to-card transfers it did not make itself under "прочее".
-    private val cardToCard = Regex("P2P|H2H|HUMO2UZCARD|\\bTO VISA\\b", RegexOption.IGNORE_CASE)
+    // A debit named after Asaka's head office is a transfer made in the bank's app.
+    private val cardToCard = Regex("P2P|H2H|HUMO2UZCARD|\\bTO VISA\\b|BANKINING BOSH", RegexOption.IGNORE_CASE)
 
     /**
      * Kind for an operation no SMS describes. Checked against every operation that both sources saw;
@@ -127,7 +128,7 @@ object PaymeExport {
      * export does not show the sender, so such rows are kept out of income.
      */
     fun kind(op: PaymeOp): Kind = when {
-        op.category == "вклады" || op.category in conversion || savings.containsMatchIn(op.supplier) || Binance.matches(op.supplier) -> Kind.OWN_TRANSFER
+        op.category == "вклады" || op.category in conversion || savings.containsMatchIn(op.supplier) -> Kind.OWN_TRANSFER
         !op.debit -> if (op.supplier == "Перевод на карту" || bankHeadOffice.containsMatchIn(op.supplier)) Kind.OWN_TRANSFER else Kind.INCOME
         op.category == "перевод" || cardToCard.containsMatchIn(op.supplier) -> Kind.TRANSFER_OUT
         else -> Kind.PURCHASE
