@@ -47,6 +47,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -60,6 +62,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
@@ -72,6 +75,16 @@ import uz.tiyin.core.Money
 import uz.tiyin.core.Txn
 
 private val numeric = TextStyle(fontFamily = Jost, fontFeatureSettings = "tnum")
+
+/**
+ * Makes a one-line text exactly this tall around its baseline. Jost leaves a lot of air around digits, and
+ * lineHeight cannot take it away, because Compose never makes a single line lower than the font asks.
+ */
+private fun Modifier.lineAround(above: TextUnit, below: TextUnit) = layout { measurable, constraints ->
+    val text = measurable.measure(constraints)
+    val baseline = above.roundToPx()
+    layout(text.width, baseline + below.roundToPx(), mapOf(FirstBaseline to baseline)) { text.place(0, baseline - text[FirstBaseline]) }
+}
 
 /** Resources that recompose when the app language changes. */
 @Composable
@@ -129,16 +142,16 @@ private fun PeriodHeader(
 private fun BigTotal(som: Long, caption: String, otherCurrencies: String) {
     val p = LocalPalette.current
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(groupDigits(som / 100), Modifier.alignByBaseline(), style = numeric, fontSize = 52.sp, lineHeight = 52.sp, fontWeight = FontWeight.Medium, color = p.ink)
+        Text(groupDigits(som / 100), Modifier.alignByBaseline().lineAround(38.sp, 6.sp), style = numeric, fontSize = 52.sp, fontWeight = FontWeight.Medium, color = p.ink)
         Text(stringResource(R.string.som), Modifier.alignByBaseline(), fontFamily = Golos, fontSize = 18.sp, color = p.muted)
     }
     if (otherCurrencies.isNotEmpty()) {
-        Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(otherCurrencies, Modifier.alignByBaseline(), style = numeric, fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.Medium, color = p.ink)
+        Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(otherCurrencies, Modifier.alignByBaseline().lineAround(26.sp, 6.sp), style = numeric, fontSize = 32.sp, fontWeight = FontWeight.Medium, color = p.ink)
             Text(stringResource(R.string.foreign_card), Modifier.alignByBaseline(), fontFamily = Golos, fontSize = 15.sp, color = p.muted)
         }
     }
-    Text(caption, Modifier.padding(top = 8.dp), fontFamily = Golos, fontSize = 15.sp, lineHeight = 22.sp, color = p.muted)
+    Text(caption, Modifier.padding(top = 4.dp), fontFamily = Golos, fontSize = 15.sp, lineHeight = 20.sp, color = p.muted)
 }
 
 /** A prompt where the import helps: a month whose spending hides behind Payme, or a month without SMS. */
@@ -162,9 +175,9 @@ private fun PaymePrompt(text: String, onImport: () -> Unit) {
 }
 
 private fun LazyListScope.categoryRows(
-    rows: List<Ledger.CategoryTotal>, selected: String? = null, canTap: (String) -> Boolean = { true }, onTap: ((String) -> Unit)? = null,
+    rows: List<Ledger.CategoryRow>, selected: String? = null, canTap: (String) -> Boolean = { true }, onTap: ((String) -> Unit)? = null,
 ) {
-    items(rows, key = { "cat-${it.category}-${it.total.currency}" }) { c ->
+    items(rows, key = { "cat-${it.category}" }) { c ->
         val p = LocalPalette.current
         val on = c.category == selected
         // Own transfers are not spending, so they stay grey like their rows in the day list.
@@ -179,15 +192,14 @@ private fun LazyListScope.categoryRows(
                 fontWeight = if (on) FontWeight.SemiBold else null,
             )
             Text("${c.count}", Modifier.padding(end = 12.dp), fontFamily = Golos, fontSize = 14.sp, color = p.muted)
-            Text(
-                amount(c.total), Modifier.padding(end = if (onTap != null) 6.dp else 0.dp),
-                style = numeric, fontSize = 18.sp, fontWeight = FontWeight.Medium, color = ink,
-            )
+            Column(Modifier.padding(top = 4.dp, bottom = 4.dp, end = if (onTap != null) 6.dp else 0.dp), horizontalAlignment = Alignment.End) {
+                c.sums.forEach { Text(amount(it), Modifier.lineAround(17.sp, 5.sp), style = numeric, fontSize = 18.sp, fontWeight = FontWeight.Medium, color = ink) }
+            }
         }
     }
 }
 
-private fun threadsOf(weights: List<Pair<String, Long>>, p: Palette) = weights.map { (category, som) -> Strand(som.toFloat(), p.dye(category)) }
+private fun threadsOf(rows: List<Ledger.CategoryRow>, p: Palette) = rows.filter { it.som > 0 }.map { Strand(it.som.toFloat(), p.dye(it.category)) }
 
 private fun sumOf(totals: Map<String, List<Ledger.CategoryTotal>>, currency: String) =
     totals[currency]?.sumOf { it.total.minor } ?: 0L
@@ -235,20 +247,21 @@ fun MonthScreen(
                 hasNext = !isCurrent, onTitle = onPick, onSearch = onSearch,
                 onPrev = { onMonth(ym.minusMonths(1)) }, onNext = { onMonth(ym.plusMonths(1)) },
             )
-            if (d.weights.isEmpty()) {
+            val threads = threadsOf(d.rows, p)
+            if (threads.isEmpty()) {
                 Box(Modifier.fillMaxWidth().height(132.dp).background(p.track))
             } else {
                 IkatCloth(
-                    threadsOf(d.weights, p),
+                    threads,
                     Modifier.fillMaxWidth().height(132.dp).clip(RoundedCornerShape(3.dp))
                         .semantics { contentDescription = res.getString(R.string.cloth_desc, res.inMonth(ym)) },
                 )
             }
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(18.dp))
             val empty = uzs.isEmpty() && others.isEmpty()
             val caption = res.getString(if (empty) R.string.nothing_spent_in else R.string.spent_in, res.inMonth(ym))
             BigTotal(sumOf(spend, "UZS"), caption, others)
-            Row(Modifier.fillMaxWidth().padding(top = 20.dp)) {
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp)) {
                 Figure(
                     stringResource(R.string.sent_to_people), perCurrency(sent), p.ink, Modifier.weight(1f).padding(end = 8.dp),
                     selected = only == Categories.TRANSFERS, onClick = { toggle(Categories.TRANSFERS) }.takeIf { sent.isNotEmpty() },
@@ -259,12 +272,12 @@ fun MonthScreen(
                 )
             }
             if (d.days.isEmpty()) PaymePrompt(res.getString(R.string.no_sms_month), onImport)
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(12.dp))
         }
         categoryRows(d.rows, only) { toggle(it) }
         if (d.own.isNotEmpty()) {
             item(key = "own-gap") { Spacer(Modifier.height(12.dp)) }
-            categoryRows(d.own.values.flatten().sortedBy { it.total.currency != "UZS" }, only) { toggle(it) }
+            categoryRows(d.own, only) { toggle(it) }
         }
         if (category != null && only == null) item(key = "filter-absent") {
             Column(Modifier.padding(top = 20.dp)) {
@@ -324,7 +337,7 @@ private fun Figure(label: String, values: List<String>, color: Color, modifier: 
     val p = LocalPalette.current
     Column(modifier.filterTap(selected, onClick).padding(vertical = 4.dp)) {
         Text(label, fontFamily = Golos, fontSize = 13.sp, color = p.muted, fontWeight = if (selected) FontWeight.SemiBold else null)
-        values.forEach { Text(it, style = numeric, fontSize = 20.sp, fontWeight = FontWeight.Medium, color = color) }
+        values.forEach { Text(it, Modifier.lineAround(19.sp, 6.sp), style = numeric, fontSize = 20.sp, fontWeight = FontWeight.Medium, color = color) }
     }
 }
 
@@ -372,11 +385,10 @@ private val YearMonth.middle get() = atDay(15).atStartOfDay()
 private class MonthData(ledger: Ledger, ym: YearMonth) {
     private val txns = Period.Month(ym).let { ledger.between(it.from, it.to) }
     val spend = Ledger.totals(txns, setOf(Kind.PURCHASE))
-    val rows = ledger.byWorth(spend.values.flatten(), ym.middle)
-    val weights = ledger.weights(rows, ym.middle)
+    val rows = ledger.byCategory(spend, ym.middle)
     val sent = Ledger.totals(txns, setOf(Kind.TRANSFER_OUT))
     val came = Ledger.totals(txns, setOf(Kind.INCOME))
-    val own = Ledger.totals(txns, setOf(Kind.OWN_TRANSFER))
+    val own = ledger.byCategory(Ledger.totals(txns, setOf(Kind.OWN_TRANSFER)), ym.middle)
     val days = txns.groupBy { it.at.toLocalDate() }
 }
 
@@ -386,7 +398,7 @@ fun monthSummaries(ledger: Ledger, year: Int, p: Palette): List<MonthSummary> = 
     val period = Period.Month(YearMonth.of(year, m))
     val spend = Ledger.totals(ledger.between(period.from, period.to), setOf(Kind.PURCHASE))
     val uzs = spend["UZS"].orEmpty()
-    val threads = threadsOf(ledger.weights(spend.values.flatten(), period.ym.middle), p)
+    val threads = threadsOf(ledger.byCategory(spend, period.ym.middle), p)
     MonthSummary(period.ym, uzs.sumOf { it.total.minor }, threads, uzs.associate { it.category to it.total.minor })
 }
 
@@ -398,7 +410,7 @@ fun YearScreen(
     val p = LocalPalette.current
     val res = resources()
     val spend = remember(ledger, year) { Period.Year(year).let { Ledger.totals(ledger.between(it.from, it.to), setOf(Kind.PURCHASE)) } }
-    val rows = remember(ledger, year) { ledger.byWorth(spend.values.flatten(), YearMonth.of(year, 7).middle) }
+    val rows = remember(ledger, year) { ledger.byCategory(spend, YearMonth.of(year, 7).middle) }
     val months = remember(ledger, year, p) { monthSummaries(ledger, year, p) }
     val withData = months.filter { it.som > 0 }
     val total = sumOf(spend, "UZS")
@@ -421,7 +433,7 @@ fun YearScreen(
             val caption = if (withData.size >= 2) res.getString(R.string.spent_year_avg, year, res.shortSom(total / withData.size))
             else res.getString(R.string.spent_year, year)
             BigTotal(total, caption, others)
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(16.dp))
         }
         items(months, key = { "m-${it.ym}" }) { m ->
             val has = m.som > 0

@@ -75,15 +75,19 @@ class Ledger(
         return (money.minor * near.map { it.second }.sorted()[near.size / 2]).toLong()
     }
 
-    /** Largest first whatever the currency; currencies of unknown worth go last. */
-    fun byWorth(rows: List<CategoryTotal>, at: LocalDateTime): List<CategoryTotal> = rows.sortedByDescending { inSom(it.total, at) ?: -1 }
+    /** A category with one sum per currency. [som] is their rough worth together, 0 when no exchange tells it. */
+    data class CategoryRow(val category: String, val sums: List<Money>, val count: Int, val som: Long)
 
-    /** What each category weighs in som with every currency counted, largest first. */
-    fun weights(rows: List<CategoryTotal>, at: LocalDateTime): List<Pair<String, Long>> =
-        rows.groupBy { it.category }
-            .map { (category, list) -> category to list.sumOf { inSom(it.total, at) ?: 0 } }
-            .filter { it.second > 0 }
-            .sortedByDescending { it.second }
+    /** Categories of [totals] and the sums inside them, largest first whatever the currency; those of unknown worth go last. */
+    fun byCategory(totals: Map<String, List<CategoryTotal>>, at: LocalDateTime): List<CategoryRow> =
+        totals.values.flatten().groupBy { it.category }
+            .map { (category, list) ->
+                CategoryRow(
+                    category, list.map { it.total }.sortedByDescending { inSom(it, at) ?: -1 },
+                    list.sumOf { it.count }, list.sumOf { inSom(it.total, at) ?: 0 },
+                )
+            }
+            .sortedByDescending { it.som }
 
     companion object {
         private val paymePlaceholder = Regex("^PAYME\\b", RegexOption.IGNORE_CASE)
