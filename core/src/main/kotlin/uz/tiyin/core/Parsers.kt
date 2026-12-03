@@ -10,6 +10,7 @@ object Parsers {
         "HUMO" to "HUMO", "UZCARD" to "UZCARD", "ASAKABANK" to "ASAKABANK", "KAPITALBANK" to "KAPITALBANK", "PAYME" to "PAYME",
         // Kapitalbank's short number; some of its texts still come from it instead of the named sender.
         "2212" to "KAPITALBANK",
+        "ANOR_BANK" to "ANORBANK",
     )
 
     /** The bank behind a sender name, or null for anyone else. */
@@ -30,6 +31,7 @@ object Parsers {
             "UZCARD" -> uzcard(sms, body)
             "KAPITALBANK" -> kapitalbank(sms, body)
             "ASAKABANK" -> asakabank(sms, body)
+            "ANORBANK" -> anorbank(sms, body)
             else -> null
         }
         // Checked only after the transaction formats, so a merchant named like "CODE CAFE" is not dropped.
@@ -58,6 +60,7 @@ object Parsers {
     private val dmyShort = DateTimeFormatter.ofPattern("dd.MM.yy HH:mm")
     private val dmyLong = DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm")
     private val dmyDate = DateTimeFormatter.ofPattern("dd.MM.yyyy")
+    private val dmyDateTime = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm")
 
     private fun dateOnly(s: String, sms: Sms): LocalDateTime {
         val d = LocalDate.parse(s, dmyDate)
@@ -140,11 +143,15 @@ object Parsers {
     private val kbUzbekDuplicate = Regex("omonatidan .* yechildi|omonati bo'yicha to'langan")
     private val kbInternal = Regex("\\b2\\b") // "DEP USD 2 VISA", "VISA MC USD 2 HUMO KB": transfers inside the bank
 
+    // From one Visa to another: the other card belongs to someone else.
+    private val kbVisaToVisa = Regex("^VISA MC \\w+ 2 VISA MC\\b")
+
     private fun kapitalbank(sms: Sms, body: String): ParseResult? {
         if (kbUzbekDuplicate.containsMatchIn(body)) return ParseResult.Ignored("uzbek duplicate of a deposit notice")
         kbCardRe.find(body)?.let { m ->
             val (op, date, time, card, amt, cur, desc, bal, balCur) = m.destructured
             val kind = when {
+                kbVisaToVisa.containsMatchIn(desc) -> if (op == "Snyatiye") Kind.TRANSFER_OUT else Kind.INCOME
                 kbInternal.containsMatchIn(desc) -> Kind.OWN_TRANSFER
                 op == "Snyatiye" -> Kind.PURCHASE
                 else -> Kind.INCOME
@@ -188,6 +195,23 @@ object Parsers {
             amount(amt, cur),
             if (isInterest) "Проценты по вкладу $deposit" else "Вклад $deposit",
             dateOnly(date, sms), amount(bal, balCur),
+        )
+    }
+
+    // 30.11.2026 00:07 Pokupka 10.00 USD komissia 0.00 UZS po karte 9999***5555 v terminale aliexpress, SG, ostatok 1000.00 UZS
+    private val anorPurchaseRe = Regex(
+        "^(\\d\\d\\.\\d\\d\\.\\d{4} \\d\\d:\\d\\d) Pokupka ([\\d.]+) (\\w+) komissia [\\d.]+ \\w+ po karte \\d+\\*+(\\d+) v terminale (.*?), ostatok ([\\d.]+) (\\w+)",
+        RegexOption.IGNORE_CASE,
+    )
+
+    private fun anorbank(sms: Sms, body: String): ParseResult? {
+        val m = anorPurchaseRe.find(body) ?: return null
+        val (at, amt, cur, card, place, bal, balCur) = m.destructured
+        // The printed time can be the shop's local one, hours ahead of the SMS itself.
+        val printed = LocalDateTime.parse(at, dmyDateTime)
+        return txn(
+            sms, "ANORBANK", card, Kind.PURCHASE, amount(amt, cur), place.substringBefore(","),
+            minOf(printed, sms.receivedAt), amount(bal, balCur),
         )
     }
 }

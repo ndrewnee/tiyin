@@ -119,7 +119,8 @@ object PaymeExport {
     private val bankHeadOffice = Regex("BANKINING BOSH OFISI", RegexOption.IGNORE_CASE)
 
     // Payme files card-to-card transfers it did not make itself under "прочее".
-    private val cardToCard = Regex("P2P|H2H|HUMO2UZCARD|\\bTO VISA\\b", RegexOption.IGNORE_CASE)
+    // A debit named after Asaka's head office is a transfer made in the bank's app.
+    private val cardToCard = Regex("P2P|H2H|HUMO2UZCARD|\\bTO VISA\\b|BANKINING BOSH", RegexOption.IGNORE_CASE)
 
     /**
      * Kind for an operation no SMS describes. Checked against every operation that both sources saw;

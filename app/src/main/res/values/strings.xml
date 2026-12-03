@@ -51,7 +51,7 @@
     <string name="short_thousands">%d тыс</string>
     <string name="onboarding_title">Tiyin ткёт ваши траты из банковских SMS</string>
     <string name="onboarding_body">Каждая покупка становится ниткой своего цвета, месяц — полотном. Вводить ничего не нужно, категории проставляются сами.</string>
-    <string name="onboarding_privacy">Читаются только SMS от HUMO, UZCARD, Kapitalbank, Asakabank и Payme. Операции хранятся только на телефоне, коды подтверждения не сохраняются. Чтобы подобрать категорию, названия незнакомых магазинов приложение ищет на orginfo.uz.</string>
+    <string name="onboarding_privacy">Читаются только SMS от HUMO, UZCARD, Kapitalbank, Asakabank, Anorbank и Payme. Операции хранятся только на телефоне, коды подтверждения не сохраняются. Чтобы подобрать категорию, названия незнакомых магазинов приложение ищет на orginfo.uz.</string>
     <string name="allow_sms">Разрешить чтение SMS</string>
     <string name="continue_without_sms">Продолжить без SMS</string>
     <string name="sms_settings_hint">Доступ к SMS выключен. Включите его для Tiyin в настройках телефона.</string>
@@ -71,7 +71,7 @@
     <string name="cat_clothes">Одежда</string>
     <string name="cat_home">Дом</string>
     <string name="cat_cash">Наличные</string>
-    <string name="cat_via_payme">Оплата через Payme</string>
+    <string name="cat_via_payme">Через Payme и Click</string>
     <string name="cat_other">Прочее</string>
     <string name="cat_transfers">Переводы</string>
     <string name="cat_income">Поступления</string>
@@ -89,6 +89,7 @@
     <string name="cat_car">Авто</string>
     <string name="cat_services">Услуги</string>
     <string name="cat_taxes">Налоги и госуслуги</string>
+    <string name="cat_crypto">Криптовалюта</string>
     <string-array name="months">
         <item>Январь</item>
         <item>Февраль</item>

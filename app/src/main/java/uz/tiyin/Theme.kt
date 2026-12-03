@@ -62,6 +62,7 @@ private val categoryDye = mapOf(
     "Связь" to Dye.MULBERRY,
     "Коммунальные" to Dye.LEAF,
     "Наличные" to Dye.OCHRE,
+    "Криптовалюта" to Dye.OCHRE,
     "Дом" to Dye.MOSS,
     "Жильё" to Dye.MOSS,
     "Спорт и развлечения" to Dye.PISTACHIO,

@@ -51,7 +51,7 @@
     <string name="short_thousands">%d ming</string>
     <string name="onboarding_title">Tiyin xarajatlaringizni bank SMSlaridan to\'qiydi</string>
     <string name="onboarding_body">Har bir xarid o\'z rangidagi ipga, oy esa matoga aylanadi. Hech narsa kiritish shart emas, toifalar o\'zi qo\'yiladi.</string>
-    <string name="onboarding_privacy">Faqat HUMO, UZCARD, Kapitalbank, Asakabank va Payme SMSlari o\'qiladi. Amallar faqat telefonda saqlanadi, tasdiqlash kodlari saqlanmaydi. Toifani aniqlash uchun ilova notanish do\'konlar nomini orginfo.uz saytidan qidiradi.</string>
+    <string name="onboarding_privacy">Faqat HUMO, UZCARD, Kapitalbank, Asakabank, Anorbank va Payme SMSlari o\'qiladi. Amallar faqat telefonda saqlanadi, tasdiqlash kodlari saqlanmaydi. Toifani aniqlash uchun ilova notanish do\'konlar nomini orginfo.uz saytidan qidiradi.</string>
     <string name="allow_sms">SMSlarni o\'qishga ruxsat berish</string>
     <string name="continue_without_sms">SMSsiz davom etish</string>
     <string name="sms_settings_hint">SMSga ruxsat o\'chirilgan. Uni telefon sozlamalarida Tiyin uchun yoqing.</string>
@@ -71,7 +71,7 @@
     <string name="cat_clothes">Kiyim</string>
     <string name="cat_home">Uy-ro\'zg\'or</string>
     <string name="cat_cash">Naqd pul</string>
-    <string name="cat_via_payme">Payme orqali to\'lov</string>
+    <string name="cat_via_payme">Payme va Click orqali</string>
     <string name="cat_other">Boshqa</string>
     <string name="cat_transfers">O\'tkazmalar</string>
     <string name="cat_income">Tushumlar</string>
@@ -89,6 +89,7 @@
     <string name="cat_car">Avto</string>
     <string name="cat_services">Xizmatlar</string>
     <string name="cat_taxes">Soliq va davlat to\'lovlari</string>
+    <string name="cat_crypto">Kriptovalyuta</string>
     <string-array name="months">
         <item>Yanvar</item>
         <item>Fevral</item>

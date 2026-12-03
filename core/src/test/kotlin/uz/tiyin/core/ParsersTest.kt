@@ -100,6 +100,59 @@ class ParsersTest {
     }
 
     @Test
+    fun kapitalbankVisaToVisaIsSomeoneElse() {
+        val came = parsed("kapitalbank", "Popolneniye, 03.12.26 v 12:58. Karta (*3333). Summa: 100.00 USD. VISA MC USD 2 VISA MC USD>Tashkent UZ. Dostupno: 200.00 USD")
+        assertEquals(Kind.INCOME, came.kind)
+        assertEquals(Money(10_000, "USD"), came.amount)
+        val sent = parsed("kapitalbank", "Snyatiye, 03.12.26 v 13:00. Karta (*3333). Summa: 50.00 USD. VISA MC USD 2 VISA MC USD>Tashkent UZ. Dostupno: 150.00 USD")
+        assertEquals(Kind.TRANSFER_OUT, sent.kind)
+        val interest = parsed("kapitalbank", "Popolneniye, 22.11.26 v 14:15. Karta (*3333). Summa: 10.00 USD. ACCOUNT USD 2 VISA MC USD>Tashkent UZ. Dostupno: 160.00 USD")
+        assertEquals(Kind.OWN_TRANSFER, interest.kind)
+    }
+
+    @Test
+    fun anorbankPurchase() {
+        val body = "30.11.2026 00:07 Pokupka 10.50 USD komissia 0.00 UZS po karte 999999***5555 v terminale aliexpress, SG, ostatok 1000.00 UZS"
+        val received = LocalDateTime.of(2026, 11, 29, 21, 8)
+        val t = assertIs<ParseResult.Parsed>(Parsers.parse(Sms("Anor_Bank", body, received))).txn
+        assertEquals(Kind.PURCHASE, t.kind)
+        assertEquals(Money(1_050, "USD"), t.amount)
+        assertEquals("aliexpress", t.merchant)
+        assertEquals("5555", t.account)
+        assertEquals(received, t.at)
+        assertEquals("Маркетплейсы", Categories.categorize(t))
+
+        val late = assertIs<ParseResult.Parsed>(Parsers.parse(Sms("Anor_Bank", body, received.plusDays(2)))).txn
+        assertEquals(LocalDateTime.of(2026, 11, 30, 0, 7), late.at)
+
+        val code = Sms("Anor_Bank", "Card: 999999******5555; Amount: 10.50 USD; Date: 29-11-26 21:07; Merchant: aliexpress; OTP:1234", received)
+        kotlin.test.assertFalse(Parsers.shouldStore(code))
+    }
+
+    @Test
+    fun dictionaryCategories() {
+        fun category(merchant: String) =
+            Categories.categorize(parsed("HUMO", "HUMOCARD *1111: oplata 5000.00 UZS; $merchant; 26-11-24 10:00; Dostupno: 100000.00 UZS"))
+        assertEquals("Кафе и рестораны", category("OOO RASSVET KOFE"))
+        assertEquals("Животные", category("VETCLINIC 24"))
+        assertEquals("Животные", category("OOO PES I KOT"))
+        assertEquals("Путешествия", category("UZUMBANK OPLATA CENTRUMAIR"))
+        assertEquals("Маркетплейсы", category("OOO UZUM MARKET"))
+        assertEquals("Такси", category("OOO YGO UB"))
+        assertEquals("Подписки и сервисы", category("YANDEX PLUS"))
+        assertEquals("Подписки и сервисы", category("LINODE . AKAMAI>CAMB"))
+        assertEquals("Подписки и сервисы", category("RAILWAY"))
+        assertEquals(Categories.OTHER, category("UZ RAILWAY TICKETS"))
+        assertEquals("Криптовалюта", category("BN 1 OPLATA"))
+        assertEquals("Криптовалюта", category("COINPAY BINANCE OPLATA"))
+        for (hidden in listOf("AO CLICK>Toshkent", "CLICK OPLATA", "AAB CLICK QR OPLATA", "Tez Qr", "Единый QR", "PAYME OPLATA")) {
+            assertEquals(Categories.VIA_PAYME, category(hidden), hidden)
+        }
+        assertEquals(Categories.OTHER, category("CLICK OPLATA BEELINE"))
+        assertEquals(Categories.TAXES, category("CLICK MUNIS GOS PLAT"))
+    }
+
+    @Test
     fun kapitalbankShortNumber() {
         val body = "Snyatiye, 15.11.26 v 14:32. Karta (*3333). Summa: 100.00 USD. VISA MC USD 2 HUMO KB>Tashkent UZ. Dostupno: 100.00 USD"
         val out = parsed("2212", body)

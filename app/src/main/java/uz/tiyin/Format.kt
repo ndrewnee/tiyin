@@ -94,6 +94,7 @@ private val categoryLabels = mapOf(
     "Авто" to R.string.cat_car,
     "Услуги" to R.string.cat_services,
     Categories.TAXES to R.string.cat_taxes,
+    "Криптовалюта" to R.string.cat_crypto,
 )
 
 /** Categories are stored under their Russian names; one only Payme knows is shown as Payme named it. */

@@ -34,12 +34,14 @@ class Ledger(
                 is ParseResult.Ignored -> skipped++
             }
         }
-        transactions = withPayme(txns, payme)
+        val all = withPayme(txns, payme)
+        val same = SameShop(all)
+        transactions = all
             .map { t ->
                 val (mark, scope) = marks.find(t)?.takeIf { it.first.fits(t.outgoing) }
-                    ?: return@map t.copy(category = Categories.categorize(t, lookedUpCategories))
+                    ?: return@map t.copy(category = Categories.categorize(t, lookedUpCategories, same))
                 val marked = t.copy(kind = mark.kind, markedBy = scope)
-                marked.copy(category = mark.category.takeIf { mark.kind == Kind.PURCHASE } ?: Categories.categorize(marked, lookedUpCategories))
+                marked.copy(category = mark.category.takeIf { mark.kind == Kind.PURCHASE } ?: Categories.categorize(marked, lookedUpCategories, same))
             }
             .sortedByDescending { it.at }
         unparsed = failed.sortedByDescending { it.receivedAt }

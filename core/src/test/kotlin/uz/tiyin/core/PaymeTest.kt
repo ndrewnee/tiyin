@@ -203,9 +203,17 @@ class PaymeTest {
                 op("UZCARD DRUGOGO BANKA TO VISA", 359100000, "конвертация", at.plusMinutes(5)),
                 op("CLICK MUNIS GOS PLATEJI", 55000000, "гос. пошлины", at.plusMinutes(6)),
                 op("TEST TV", 5000000, "телевидение", at.plusMinutes(7)),
+                op("TOSHKENT SH ASAKA AT BANKINING BOSH", 118700000, "прочее", at.plusMinutes(8)),
+                op("BN 1 OPLATA", 1000000000, "прочее", at.plusMinutes(9)),
+                op("Единый QR", 20000000, "прочее", at.plusMinutes(10)),
+                op("CLICK OPLATA BEELINE", 8000000, "телефон", at.plusMinutes(11)),
             ),
         )
         val kinds = ledger.transactions.associate { it.merchant to (it.kind to it.category) }
+        assertEquals(Kind.TRANSFER_OUT, kinds["TOSHKENT SH ASAKA AT BANKINING BOSH"]!!.first)
+        assertEquals(Kind.PURCHASE to "Криптовалюта", kinds["BN 1 OPLATA"])
+        assertEquals(Kind.PURCHASE to Categories.VIA_PAYME, kinds["Единый QR"])
+        assertEquals(Kind.PURCHASE to "Связь", kinds["CLICK OPLATA BEELINE"])
         assertEquals(Kind.OWN_TRANSFER, kinds["ASAKABANK AJ BANKINING BOSH OFISI"]!!.first)
         assertEquals(Kind.TRANSFER_OUT, kinds["Перевод с карты"]!!.first)
         assertEquals(Kind.INCOME, kinds["TOSHKENT SH TEST BANK"]!!.first)
@@ -214,6 +222,23 @@ class PaymeTest {
         assertEquals(Kind.OWN_TRANSFER, kinds["UZCARD DRUGOGO BANKA TO VISA"]!!.first)
         assertEquals(Kind.PURCHASE to Categories.TAXES, kinds["CLICK MUNIS GOS PLATEJI"])
         assertEquals(Kind.PURCHASE to "Связь", kinds["TEST TV"])
+    }
+
+    @Test
+    fun aShopTakesTheCategoryOfItsOtherPurchases() {
+        val at = LocalDateTime.of(2026, 10, 1, 12, 0)
+        val rows = listOf(
+            op("OOO TEST BRAND", 100, "питомцы", at),
+            op("OOO TEST BRAND", 200, "питомцы", at.plusDays(1)),
+            op("TEST BRAND", 300, "магазин", at.plusDays(2)),
+            op("TEST BRAND MCHJ", 400, "прочее", at.plusDays(3)),
+            op("TEST BRANDY", 500, "прочее", at.plusDays(4)),
+        )
+        val ledger = Ledger(emptyList(), lookedUpCategories = mapOf("TEST BRAND MCHJ" to "Дом", "TEST BRANDY" to "Дом"), payme = rows)
+        fun category(amount: Long) = ledger.transactions.single { it.amount.minor == amount * 100 }.category
+        assertEquals("Животные", category(400))
+        assertEquals("Покупки", category(300))
+        assertEquals("Дом", category(500))
     }
 
     @Test

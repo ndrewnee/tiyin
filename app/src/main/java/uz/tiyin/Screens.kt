@@ -195,6 +195,10 @@ private fun sumOf(totals: Map<String, List<Ledger.CategoryTotal>>, currency: Str
 private fun otherCurrencies(totals: Map<String, List<Ledger.CategoryTotal>>, and: String): String =
     totals.filterKeys { it != "UZS" }.map { (cur, cats) -> amount(Money(cats.sumOf { it.total.minor }, cur)) }.joinToString(" $and ")
 
+/** One figure per currency, som first; "0" when there is nothing at all. */
+private fun perCurrency(totals: Map<String, List<Ledger.CategoryTotal>>, sign: String = ""): List<String> =
+    totals.keys.sortedBy { it != "UZS" }.map { sign + amount(Money(sumOf(totals, it), it)) }.ifEmpty { listOf("0") }
+
 @Composable
 fun MonthScreen(
     ledger: Ledger, ym: YearMonth, today: LocalDate,
@@ -246,12 +250,11 @@ fun MonthScreen(
             BigTotal(sumOf(spend, "UZS"), caption, others)
             Row(Modifier.fillMaxWidth().padding(top = 20.dp)) {
                 Figure(
-                    stringResource(R.string.sent_to_people), groupDigits(sumOf(sent, "UZS") / 100), p.ink, Modifier.weight(1f).padding(end = 8.dp),
+                    stringResource(R.string.sent_to_people), perCurrency(sent), p.ink, Modifier.weight(1f).padding(end = 8.dp),
                     selected = only == Categories.TRANSFERS, onClick = { toggle(Categories.TRANSFERS) }.takeIf { sent.isNotEmpty() },
                 )
-                val inc = sumOf(came, "UZS")
                 Figure(
-                    stringResource(R.string.came_in), if (inc > 0) "+" + groupDigits(inc / 100) else "0", if (inc > 0) p.income else p.ink, Modifier.weight(1f),
+                    stringResource(R.string.came_in), perCurrency(came, "+"), if (came.isNotEmpty()) p.income else p.ink, Modifier.weight(1f),
                     selected = only == Categories.INCOME, onClick = { toggle(Categories.INCOME) }.takeIf { came.isNotEmpty() },
                 )
             }
@@ -317,11 +320,11 @@ private fun Modifier.filterTap(selected: Boolean, onClick: (() -> Unit)?): Modif
 }
 
 @Composable
-private fun Figure(label: String, value: String, color: Color, modifier: Modifier, selected: Boolean = false, onClick: (() -> Unit)? = null) {
+private fun Figure(label: String, values: List<String>, color: Color, modifier: Modifier, selected: Boolean = false, onClick: (() -> Unit)? = null) {
     val p = LocalPalette.current
     Column(modifier.filterTap(selected, onClick).padding(vertical = 4.dp)) {
         Text(label, fontFamily = Golos, fontSize = 13.sp, color = p.muted, fontWeight = if (selected) FontWeight.SemiBold else null)
-        Text(value, style = numeric, fontSize = 20.sp, fontWeight = FontWeight.Medium, color = color)
+        values.forEach { Text(it, style = numeric, fontSize = 20.sp, fontWeight = FontWeight.Medium, color = color) }
     }
 }
 
