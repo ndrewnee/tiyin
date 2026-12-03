@@ -134,7 +134,7 @@ private fun BigTotal(som: Long, caption: String, otherCurrencies: String) {
     }
     if (otherCurrencies.isNotEmpty()) {
         Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("+ $otherCurrencies", Modifier.alignByBaseline(), style = numeric, fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.Medium, color = p.ink)
+            Text(otherCurrencies, Modifier.alignByBaseline(), style = numeric, fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.Medium, color = p.ink)
             Text(stringResource(R.string.foreign_card), Modifier.alignByBaseline(), fontFamily = Golos, fontSize = 15.sp, color = p.muted)
         }
     }
@@ -187,7 +187,7 @@ private fun LazyListScope.categoryRows(
     }
 }
 
-private fun threadsOf(rows: List<Ledger.CategoryTotal>, p: Palette) = rows.map { Strand(it.total.minor.toFloat(), p.dye(it.category)) }
+private fun threadsOf(weights: List<Pair<String, Long>>, p: Palette) = weights.map { (category, som) -> Strand(som.toFloat(), p.dye(category)) }
 
 private fun sumOf(totals: Map<String, List<Ledger.CategoryTotal>>, currency: String) =
     totals[currency]?.sumOf { it.total.minor } ?: 0L
@@ -235,11 +235,11 @@ fun MonthScreen(
                 hasNext = !isCurrent, onTitle = onPick, onSearch = onSearch,
                 onPrev = { onMonth(ym.minusMonths(1)) }, onNext = { onMonth(ym.plusMonths(1)) },
             )
-            if (uzs.isEmpty()) {
+            if (d.weights.isEmpty()) {
                 Box(Modifier.fillMaxWidth().height(132.dp).background(p.track))
             } else {
                 IkatCloth(
-                    threadsOf(uzs, p),
+                    threadsOf(d.weights, p),
                     Modifier.fillMaxWidth().height(132.dp).clip(RoundedCornerShape(3.dp))
                         .semantics { contentDescription = res.getString(R.string.cloth_desc, res.inMonth(ym)) },
                 )
@@ -261,7 +261,7 @@ fun MonthScreen(
             if (d.days.isEmpty()) PaymePrompt(res.getString(R.string.no_sms_month), onImport)
             Spacer(Modifier.height(24.dp))
         }
-        categoryRows(spend.values.flatten(), only) { toggle(it) }
+        categoryRows(d.rows, only) { toggle(it) }
         if (d.own.isNotEmpty()) {
             item(key = "own-gap") { Spacer(Modifier.height(12.dp)) }
             categoryRows(d.own.values.flatten().sortedBy { it.total.currency != "UZS" }, only) { toggle(it) }
@@ -366,10 +366,14 @@ private fun TxnRow(t: Txn, onClick: () -> Unit) {
     }
 }
 
+private val YearMonth.middle get() = atDay(15).atStartOfDay()
+
 /** Everything the month screen derives from the ledger, computed once per ledger and month rather than per frame. */
 private class MonthData(ledger: Ledger, ym: YearMonth) {
     private val txns = Period.Month(ym).let { ledger.between(it.from, it.to) }
     val spend = Ledger.totals(txns, setOf(Kind.PURCHASE))
+    val rows = ledger.byWorth(spend.values.flatten(), ym.middle)
+    val weights = ledger.weights(rows, ym.middle)
     val sent = Ledger.totals(txns, setOf(Kind.TRANSFER_OUT))
     val came = Ledger.totals(txns, setOf(Kind.INCOME))
     val own = Ledger.totals(txns, setOf(Kind.OWN_TRANSFER))
@@ -380,8 +384,10 @@ class MonthSummary(val ym: YearMonth, val som: Long, val threads: List<Strand>, 
 
 fun monthSummaries(ledger: Ledger, year: Int, p: Palette): List<MonthSummary> = (1..12).map { m ->
     val period = Period.Month(YearMonth.of(year, m))
-    val uzs = Ledger.totals(ledger.between(period.from, period.to), setOf(Kind.PURCHASE))["UZS"].orEmpty()
-    MonthSummary(period.ym, uzs.sumOf { it.total.minor }, threadsOf(uzs, p), uzs.associate { it.category to it.total.minor })
+    val spend = Ledger.totals(ledger.between(period.from, period.to), setOf(Kind.PURCHASE))
+    val uzs = spend["UZS"].orEmpty()
+    val threads = threadsOf(ledger.weights(spend.values.flatten(), period.ym.middle), p)
+    MonthSummary(period.ym, uzs.sumOf { it.total.minor }, threads, uzs.associate { it.category to it.total.minor })
 }
 
 @Composable
@@ -392,6 +398,7 @@ fun YearScreen(
     val p = LocalPalette.current
     val res = resources()
     val spend = remember(ledger, year) { Period.Year(year).let { Ledger.totals(ledger.between(it.from, it.to), setOf(Kind.PURCHASE)) } }
+    val rows = remember(ledger, year) { ledger.byWorth(spend.values.flatten(), YearMonth.of(year, 7).middle) }
     val months = remember(ledger, year, p) { monthSummaries(ledger, year, p) }
     val withData = months.filter { it.som > 0 }
     val total = sumOf(spend, "UZS")
@@ -440,7 +447,7 @@ fun YearScreen(
             val note = if (only == null) stringResource(R.string.year_footnote) else stringResource(R.string.year_category_footnote, res.categoryLabel(only))
             Text(note, Modifier.padding(start = 40.dp, top = 8.dp, bottom = 28.dp), fontFamily = Golos, fontSize = 13.sp, color = p.muted)
         }
-        categoryRows(spend.values.flatten(), only, canTap = { it in inSom }) {
+        categoryRows(rows, only, canTap = { it in inSom }) {
             val next = if (it == only) null else it
             onCategory(next)
             // The month bars sit above the categories; bring them into view so the change is visible.

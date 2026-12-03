@@ -53,9 +53,42 @@ class Ledger(
 
     data class CategoryTotal(val category: String, val total: Money, val count: Int)
 
+    /**
+     * Rates the user's own exchanges went at. Moving $100 to a som card is two own transfers, one in each
+     * currency, within a minute of each other.
+     */
+    private val exchanges: Map<String, List<Pair<LocalDateTime, Double>>> by lazy {
+        val (som, foreign) = transactions.filter { it.kind == Kind.OWN_TRANSFER && it.amount.minor > 0 }.partition { it.amount.currency == "UZS" }
+        val byMinute = som.groupBy { it.at.truncatedTo(ChronoUnit.MINUTES) }
+        foreign.mapNotNull { f ->
+            val minute = f.at.truncatedTo(ChronoUnit.MINUTES)
+            val s = listOf(0L, 1L, -1L).firstNotNullOfOrNull { byMinute[minute.plusMinutes(it)]?.singleOrNull() } ?: return@mapNotNull null
+            f.amount.currency to (f.at to s.amount.minor.toDouble() / f.amount.minor)
+        }.groupBy({ it.first }, { it.second })
+    }
+
+    /** Roughly what [money] was worth in som around [at], for comparing sizes only; null without an exchange to judge by. */
+    fun inSom(money: Money, at: LocalDateTime): Long? {
+        if (money.currency == "UZS") return money.minor
+        val near = exchanges[money.currency]?.sortedBy { Duration.between(it.first, at).abs() }?.take(NEAR_EXCHANGES) ?: return null
+        // The median ignores an unrelated som transfer that happened in the same minute.
+        return (money.minor * near.map { it.second }.sorted()[near.size / 2]).toLong()
+    }
+
+    /** Largest first whatever the currency; currencies of unknown worth go last. */
+    fun byWorth(rows: List<CategoryTotal>, at: LocalDateTime): List<CategoryTotal> = rows.sortedByDescending { inSom(it.total, at) ?: -1 }
+
+    /** What each category weighs in som with every currency counted, largest first. */
+    fun weights(rows: List<CategoryTotal>, at: LocalDateTime): List<Pair<String, Long>> =
+        rows.groupBy { it.category }
+            .map { (category, list) -> category to list.sumOf { inSom(it.total, at) ?: 0 } }
+            .filter { it.second > 0 }
+            .sortedByDescending { it.second }
+
     companion object {
         private val paymePlaceholder = Regex("^PAYME\\b", RegexOption.IGNORE_CASE)
         private const val MATCH_WINDOW_SECONDS = 60L
+        private const val NEAR_EXCHANGES = 5
 
         /**
          * Pairs each SMS with the export row for the same card, amount and minute. The SMS keeps kind,
