@@ -89,6 +89,7 @@
     <string name="cat_car">Авто</string>
     <string name="cat_services">Услуги</string>
     <string name="cat_taxes">Налоги и госуслуги</string>
+    <string name="cat_crypto">Криптовалюта</string>
     <string-array name="months">
         <item>Январь</item>
         <item>Февраль</item>

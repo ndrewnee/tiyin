@@ -12,7 +12,7 @@ object Categories {
     val spending = listOf(
         "Продукты и доставка", "Кафе и рестораны", "Такси", "Транспорт", "Авто", "Маркетплейсы", "Покупки", "Одежда",
         "Техника", "Дом", "Жильё", "Коммунальные", "Связь", "Подписки и сервисы", "Здоровье", "Красота", "Животные",
-        "Спорт и развлечения", "Путешествия", "Образование", "Услуги", TAXES, "Наличные", OTHER,
+        "Спорт и развлечения", "Путешествия", "Образование", "Услуги", TAXES, "Криптовалюта", "Наличные", OTHER,
     )
 
     private val rules: List<Pair<String, Regex>> = listOf(
@@ -26,6 +26,8 @@ object Categories {
         "Подписки и сервисы" to "ANTHROPIC|OPENAI|GOOGLE|APPLE\\.COM|NETFLIX|SPOTIFY|STEAM|YOUTUBE|LINODE|^RAILWAY(>|$)|YANDEX PLUS",
         "Одежда" to "FASHION|ZARA|LC WAIKIKI|DEFACTO|SPORTMASTER",
         "Дом" to "KITCHEN|HOME|MEBEL|TEXTILE",
+        // "BN 1 OPLATA" is how a card top-up of Binance is named.
+        "Криптовалюта" to "BINANCE|\\bBN 1 OPLATA\\b",
         "Наличные" to "ATM|BANKOMAT|NALICH",
         TAXES to "MUNIS|SOLIQ|GOS PLATEJ|DAVLAT BOJ",
         // Only names that say nothing about the shop: "CLICK OPLATA BEELINE" or "CLICK KOMUNAL" do.

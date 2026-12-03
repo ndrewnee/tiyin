@@ -89,6 +89,7 @@
     <string name="cat_car">Car</string>
     <string name="cat_services">Services</string>
     <string name="cat_taxes">Taxes and government fees</string>
+    <string name="cat_crypto">Cryptocurrency</string>
     <string-array name="months">
         <item>January</item>
         <item>February</item>

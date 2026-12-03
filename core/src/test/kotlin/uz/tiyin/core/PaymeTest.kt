@@ -211,7 +211,7 @@ class PaymeTest {
         )
         val kinds = ledger.transactions.associate { it.merchant to (it.kind to it.category) }
         assertEquals(Kind.TRANSFER_OUT, kinds["TOSHKENT SH ASAKA AT BANKINING BOSH"]!!.first)
-        assertEquals(Kind.PURCHASE to Categories.OTHER, kinds["BN 1 OPLATA"])
+        assertEquals(Kind.PURCHASE to "Криптовалюта", kinds["BN 1 OPLATA"])
         assertEquals(Kind.PURCHASE to Categories.VIA_PAYME, kinds["Единый QR"])
         assertEquals(Kind.PURCHASE to "Связь", kinds["CLICK OPLATA BEELINE"])
         assertEquals(Kind.OWN_TRANSFER, kinds["ASAKABANK AJ BANKINING BOSH OFISI"]!!.first)

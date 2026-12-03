@@ -143,6 +143,8 @@ class ParsersTest {
         assertEquals("Подписки и сервисы", category("LINODE . AKAMAI>CAMB"))
         assertEquals("Подписки и сервисы", category("RAILWAY"))
         assertEquals(Categories.OTHER, category("UZ RAILWAY TICKETS"))
+        assertEquals("Криптовалюта", category("BN 1 OPLATA"))
+        assertEquals("Криптовалюта", category("COINPAY BINANCE OPLATA"))
         for (hidden in listOf("AO CLICK>Toshkent", "CLICK OPLATA", "AAB CLICK QR OPLATA", "Tez Qr", "Единый QR", "PAYME OPLATA")) {
             assertEquals(Categories.VIA_PAYME, category(hidden), hidden)
         }
