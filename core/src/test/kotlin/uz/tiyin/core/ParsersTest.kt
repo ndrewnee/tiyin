@@ -228,17 +228,18 @@ class ParsersTest {
             Sms("HUMO", "HUMOCARD *1111: oplata 10000.00 UZS; YANDEX PLUS; 26-11-20 11:00; Dostupno: 100000.00 UZS", now),
         )
         val at = LocalDateTime.of(2026, 11, 15, 0, 0)
-        fun rows(l: Ledger) = Ledger.totals(l.transactions, setOf(Kind.PURCHASE)).values.flatten()
+        fun rows(l: Ledger) = l.byCategory(Ledger.totals(l.transactions, setOf(Kind.PURCHASE)), at)
+        val dollars = Money(20_00, "USD")
+        val som = Money(10_000_00, "UZS")
+        val groceries = Ledger.CategoryRow("Продукты и доставка", listOf(Money(200_000_00, "UZS")), 1, 200_000_00)
 
         val ledger = Ledger(spending + out("10:00") + into("10:00", "1198000.00") + out("11:00") + into("11:01", "1200000.00") + out("12:00") + into("12:00", "5000.00"))
         assertEquals(1_198_000_00, ledger.inSom(Money(100_00, "USD"), at))
-        assertEquals(listOf("Подписки и сервисы" to 249_600_00L, "Продукты и доставка" to 200_000_00L), ledger.weights(rows(ledger), at))
-        assertEquals(listOf("USD", "UZS", "UZS"), ledger.byWorth(rows(ledger), at).map { it.total.currency })
+        assertEquals(listOf(Ledger.CategoryRow("Подписки и сервисы", listOf(dollars, som), 2, 249_600_00), groceries), rows(ledger))
 
         val noExchange = Ledger(spending)
         assertEquals(null, noExchange.inSom(Money(100_00, "USD"), at))
-        assertEquals(listOf("Продукты и доставка" to 200_000_00L, "Подписки и сервисы" to 10_000_00L), noExchange.weights(rows(noExchange), at))
-        assertEquals("USD", noExchange.byWorth(rows(noExchange), at).last().total.currency)
+        assertEquals(listOf(groceries, Ledger.CategoryRow("Подписки и сервисы", listOf(som, dollars), 2, 10_000_00)), rows(noExchange))
     }
 
     /** Runs over a local export of real SMS (sender<TAB>body per line) when TIYIN_SAMPLES points to one. */
