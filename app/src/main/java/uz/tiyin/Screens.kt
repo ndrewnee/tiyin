@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -48,6 +50,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -77,13 +80,14 @@ import uz.tiyin.core.Txn
 private val numeric = TextStyle(fontFamily = Jost, fontFeatureSettings = "tnum")
 
 /**
- * Makes a one-line text exactly this tall around its baseline. Jost leaves a lot of air around digits, and
+ * Trims a text to this much above its first baseline and below its last one. Jost leaves a lot of air around digits, and
  * lineHeight cannot take it away, because Compose never makes a single line lower than the font asks.
  */
 private fun Modifier.lineAround(above: TextUnit, below: TextUnit) = layout { measurable, constraints ->
     val text = measurable.measure(constraints)
     val baseline = above.roundToPx()
-    layout(text.width, baseline + below.roundToPx(), mapOf(FirstBaseline to baseline)) { text.place(0, baseline - text[FirstBaseline]) }
+    val height = baseline + text[LastBaseline] - text[FirstBaseline] + below.roundToPx()
+    layout(text.width, height, mapOf(FirstBaseline to baseline)) { text.place(0, baseline - text[FirstBaseline]) }
 }
 
 /** Resources that recompose when the app language changes. */
@@ -138,16 +142,22 @@ private fun PeriodHeader(
     }
 }
 
+/** The labels go to the next line when a sum leaves them no room; in a Row they would wrap letter by letter instead. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun BigTotal(som: Long, caption: String, otherCurrencies: String) {
+private fun BigTotal(som: Long, caption: String, otherCurrencies: List<String>) {
     val p = LocalPalette.current
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(groupDigits(som / 100), Modifier.alignByBaseline().lineAround(38.sp, 6.sp), style = numeric, fontSize = 52.sp, fontWeight = FontWeight.Medium, color = p.ink)
         Text(stringResource(R.string.som), Modifier.alignByBaseline(), fontFamily = Golos, fontSize = 18.sp, color = p.muted)
     }
     if (otherCurrencies.isNotEmpty()) {
-        Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(otherCurrencies, Modifier.alignByBaseline().lineAround(26.sp, 6.sp), style = numeric, fontSize = 32.sp, fontWeight = FontWeight.Medium, color = p.ink)
+        val and = stringResource(R.string.and)
+        FlowRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            otherCurrencies.forEachIndexed { i, sum ->
+                val text = if (i < otherCurrencies.lastIndex) "$sum $and" else sum
+                Text(text, Modifier.alignByBaseline().lineAround(26.sp, 6.sp), style = numeric, fontSize = 32.sp, fontWeight = FontWeight.Medium, color = p.ink)
+            }
             Text(stringResource(R.string.foreign_card), Modifier.alignByBaseline(), fontFamily = Golos, fontSize = 15.sp, color = p.muted)
         }
     }
@@ -204,8 +214,8 @@ private fun threadsOf(rows: List<Ledger.CategoryRow>, p: Palette) = rows.filter 
 private fun sumOf(totals: Map<String, List<Ledger.CategoryTotal>>, currency: String) =
     totals[currency]?.sumOf { it.total.minor } ?: 0L
 
-private fun otherCurrencies(totals: Map<String, List<Ledger.CategoryTotal>>, and: String): String =
-    totals.filterKeys { it != "UZS" }.map { (cur, cats) -> amount(Money(cats.sumOf { it.total.minor }, cur)) }.joinToString(" $and ")
+private fun otherCurrencies(totals: Map<String, List<Ledger.CategoryTotal>>): List<String> =
+    totals.filterKeys { it != "UZS" }.map { (cur, cats) -> amount(Money(cats.sumOf { it.total.minor }, cur)) }
 
 /** One figure per currency, som first; "0" when there is nothing at all. */
 private fun perCurrency(totals: Map<String, List<Ledger.CategoryTotal>>, sign: String = ""): List<String> =
@@ -224,7 +234,7 @@ fun MonthScreen(
     val sent = d.sent
     val came = d.came
     val uzs = spend["UZS"].orEmpty()
-    val others = otherCurrencies(spend, res.getString(R.string.and))
+    val others = otherCurrencies(spend)
     val isCurrent = ym == YearMonth.from(today)
     var showUnparsed by remember { mutableStateOf(false) }
     // The chosen category follows the user across months and years; a month without it shows everything.
@@ -414,7 +424,7 @@ fun YearScreen(
     val months = remember(ledger, year, p) { monthSummaries(ledger, year, p) }
     val withData = months.filter { it.som > 0 }
     val total = sumOf(spend, "UZS")
-    val others = otherCurrencies(spend, res.getString(R.string.and))
+    val others = otherCurrencies(spend)
     // Month bars are in som, so only a category with som spending can be shown by month.
     val inSom = spend["UZS"].orEmpty().map { it.category }.toSet()
     val only = category?.takeIf { it in inSom }
